@@ -153,10 +153,10 @@
           qs.push({ type: "sysgraph", lineA: sys.a, lineB: sys.b, x0: sys.x0, y0: sys.y0 });
         } else if (kind === "sysfind") {
           var fo = SQQuestions.sysFindOptions(sys);
-          qs.push({ type: "sysfind", title: "Where do lines A & B cross?", lineA: sys.a, lineB: sys.b, options: fo.options, correct: fo.correct });
+          qs.push({ type: "sysfind", title: "Where do lines A & B cross?", lineA: sys.a, lineB: sys.b, x0: sys.x0, y0: sys.y0, options: fo.options, correct: fo.correct });
         } else {
           var po = SQQuestions.sysPointOptions(sys);
-          qs.push({ type: "syspoint", title: "Which point is the solution to this system?", lineA: sys.a, lineB: sys.b, options: po.options, correct: po.correct });
+          qs.push({ type: "syspoint", title: "Which point is the solution to this system?", lineA: sys.a, lineB: sys.b, x0: sys.x0, y0: sys.y0, options: po.options, correct: po.correct });
         }
       }
     } else if (mode === "boss") {
@@ -177,7 +177,8 @@
     S = {
       mode: mode, qs: qs, idx: 0, correct: 0,
       xp0: SQGame.getState().xp,
-      newBadges: [], tierUnlocked: []
+      newBadges: [], tierUnlocked: [],
+      history: []
     };
     renderPlay();
   }
@@ -219,6 +220,146 @@
     return leg;
   }
 
+  // ---------- coordinate stepper (touch-friendly precise point entry) ----------
+  // On a phone a fingertip covers ~2 grid units, so dragging a point to an exact
+  // spot is hard. These +/- steppers nudge one coordinate at a time in 0.5 steps
+  // (matching the grid's snap) and stay in sync with the canvas both ways.
+  function fmtCoord(v) {
+    var r = Math.round(v * 2) / 2;
+    return (r % 1 === 0) ? String(r) : r.toFixed(1);
+  }
+
+  function buildStepperPanel(pointCount, labels) {
+    var panel = el("div", "stepper-panel");
+    var valEls = [];
+
+    function adjust(idx, axis, delta) {
+      var pts = SQGraph.getPoints();
+      var p = pts[idx] || [0, 0];
+      var nx = axis === "x" ? p[0] + delta : p[0];
+      var ny = axis === "y" ? p[1] + delta : p[1];
+      nx = Math.max(-8, Math.min(8, nx));
+      ny = Math.max(-8, Math.min(8, ny));
+      SQGraph.setPoint(idx, nx, ny);
+    }
+
+    for (var i = 0; i < pointCount; i++) {
+      var row = el("div", "stepper-row");
+      var lbl = el("span", "stepper-label");
+      var meta = (labels && labels[i]) || {};
+      lbl.textContent = meta.label || ("Pt " + (i + 1));
+      if (meta.color) lbl.style.color = meta.color;
+      row.appendChild(lbl);
+
+      ["x", "y"].forEach(function (axis) {
+        var grp = el("div", "stepper-group");
+        var minus = el("button", "step-btn", "\u2212");
+        var val = el("span", "step-val");
+        var plus = el("button", "step-btn", "+");
+        minus.addEventListener("click", function () { adjust(i, axis, -0.5); });
+        plus.addEventListener("click", function () { adjust(i, axis, 0.5); });
+        grp.appendChild(minus); grp.appendChild(val); grp.appendChild(plus);
+        row.appendChild(grp);
+        valEls.push({ axis: axis, el: val, idx: i });
+      });
+
+      panel.appendChild(row);
+    }
+
+    function refresh() {
+      var pts = SQGraph.getPoints();
+      for (var k = 0; k < valEls.length; k++) {
+        var v = valEls[k];
+        var p = pts[v.idx] || [0, 0];
+        v.el.textContent = fmtCoord(v.axis === "x" ? p[0] : p[1]);
+      }
+    }
+
+    refresh();
+    return { el: panel, refresh: refresh };
+  }
+
+  // ---------- static solution graph (for the review screen) ----------
+  // Draws the correct line(s) on a standalone canvas so a student can see what
+  // the answer should have looked like. Independent of the interactive SQGraph.
+  // specs: [{ line, color, label, dashed, showPts }]; markPoint: [x, y] or null.
+  function renderSolutionGraph(container, specs, markPoint) {
+    var wrap = el("div", "canvas-wrap solution-graph");
+    var cv = el("canvas");
+    var size = 300;
+    cv.width = size; cv.height = size;
+    wrap.appendChild(cv);
+    container.appendChild(wrap);
+
+    var ctx = cv.getContext("2d");
+    var W = size, H = size;
+    var scale = W / 16, ox = W / 2, oy = H / 2;
+    function X(x) { return ox + x * scale; }
+    function Y(y) { return oy - y * scale; }
+
+    ctx.strokeStyle = "#1a1f3d";
+    ctx.lineWidth = 1;
+    for (var i = -8; i <= 8; i++) {
+      ctx.beginPath(); ctx.moveTo(X(i), 0); ctx.lineTo(X(i), H); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, Y(i)); ctx.lineTo(W, Y(i)); ctx.stroke();
+    }
+    ctx.strokeStyle = "#39406e";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, Y(0)); ctx.lineTo(W, Y(0)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(X(0), 0); ctx.lineTo(X(0), H); ctx.stroke();
+    ctx.fillStyle = "#9aa3c7";
+    ctx.font = "10px sans-serif";
+    ctx.textAlign = "center";
+    for (var j = -8; j <= 8; j += 2) {
+      if (j === 0) continue;
+      ctx.fillText(String(j), X(j), Y(0) + 12);
+      ctx.fillText(String(j), X(0) - 12, Y(j) + 3);
+    }
+
+    specs.forEach(function (spec) {
+      var ln = spec.line;
+      var m = ln.mNum / ln.mDen;
+      ctx.strokeStyle = spec.color;
+      ctx.lineWidth = spec.width || 3;
+      if (spec.dashed) ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.moveTo(X(-8.5), Y(m * -8.5 + ln.b));
+      ctx.lineTo(X(8.5), Y(m * 8.5 + ln.b));
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (spec.label) {
+        ctx.fillStyle = spec.color;
+        ctx.font = "bold 12px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(spec.label, X(0.4), Y(ln.b) - 6);
+      }
+      if (spec.showPts) {
+        var pts = [[0, ln.b], [ln.mDen, ln.mNum + ln.b]];
+        pts.forEach(function (p) {
+          ctx.beginPath();
+          ctx.arc(X(p[0]), Y(p[1]), 5, 0, 2 * Math.PI);
+          ctx.fillStyle = spec.color;
+          ctx.fill();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        });
+      }
+    });
+
+    if (markPoint) {
+      ctx.beginPath();
+      ctx.arc(X(markPoint[0]), Y(markPoint[1]), 6, 0, 2 * Math.PI);
+      ctx.fillStyle = "#ffc94d";
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    return wrap;
+  }
+
   function renderQuestion(stage) {
     stage.innerHTML = "";
     var q = S.qs[S.idx];
@@ -231,16 +372,21 @@
     if (q.type === "draw") {
       prompt.appendChild(el("div", null, "Draw this line on the grid:"));
       prompt.appendChild(el("div", "eq", SQQuestions.equationText(q.line)));
-      prompt.appendChild(el("div", "hint", "Tap two points on the grid. Tap a point again to drag it."));
+      prompt.appendChild(el("div", "hint", "Tap two points on the grid, or use the +/− buttons to place them exactly."));
       var wrap = el("div", "canvas-wrap");
       var cv = el("canvas");
       cv.width = 480; cv.height = 480;
       wrap.appendChild(cv);
       area.appendChild(wrap);
+      var stepper = buildStepperPanel(2, [
+        { color: "#4f8cff", label: "Pt 1" },
+        { color: "#4f8cff", label: "Pt 2" }
+      ]);
+      area.appendChild(stepper.el);
       var btnRow = el("div", "input-row");
       var clearBtn = el("button", "ghost-btn", "\u{1F9F} Clear");
       clearBtn.style.flex = "0 0 auto";
-      clearBtn.addEventListener("click", function () { SQGraph.clear(); });
+      clearBtn.addEventListener("click", function () { SQGraph.clear(); stepper.refresh(); });
       btnRow.appendChild(clearBtn);
       var checkBtn = el("button", "primary-btn", "Check \u2714");
       checkBtn.style.flex = "2 0 0";
@@ -253,6 +399,7 @@
       SQGraph.init(cv);
       SQGraph.setTarget(null, false);
       SQGraph.setOnPoint(function (n) {
+        stepper.refresh();
         if (n === 2) {
           var pts = SQGraph.getPoints();
           var ln = SQQuestions.pointsToLine([pts[0], pts[1]]);
@@ -294,16 +441,23 @@
     } else if (q.type === "sysgraph") {
       prompt.appendChild(el("div", null, "Graph this system:"));
       prompt.appendChild(sysLegend(q.lineA, q.lineB));
-      prompt.appendChild(el("div", "hint", "Tap 2 points for line A (blue), then 2 points for line B (green)."));
+      prompt.appendChild(el("div", "hint", "Tap 2 points for line A (blue), then 2 for line B (green) — or use the +/− buttons."));
       var wrapS = el("div", "canvas-wrap");
       var cvS = el("canvas");
       cvS.width = 480; cvS.height = 480;
       wrapS.appendChild(cvS);
       area.appendChild(wrapS);
+      var stepperS = buildStepperPanel(4, [
+        { color: "#4f8cff", label: "A1" },
+        { color: "#4f8cff", label: "A2" },
+        { color: "#3ddc84", label: "B1" },
+        { color: "#3ddc84", label: "B2" }
+      ]);
+      area.appendChild(stepperS.el);
       var btnRowS = el("div", "input-row");
       var clearBtnS = el("button", "ghost-btn", "\u{1F9F} Clear");
       clearBtnS.style.flex = "0 0 auto";
-      clearBtnS.addEventListener("click", function () { SQGraph.clear(); });
+      clearBtnS.addEventListener("click", function () { SQGraph.clear(); stepperS.refresh(); });
       btnRowS.appendChild(clearBtnS);
       var checkBtnS = el("button", "primary-btn", "Check \u2714");
       checkBtnS.style.flex = "2 0 0";
@@ -316,6 +470,7 @@
       SQGraph.init(cvS);
       SQGraph.setDrawMode("dual");
       SQGraph.setOnPoint(function (n) {
+        stepperS.refresh();
         if (n === 2) {
           var pts = SQGraph.getPoints();
           var ln = SQQuestions.pointsToLine([pts[0], pts[1]]);
@@ -377,10 +532,18 @@
       SQGame.startTimer(secs, function () {
         feedback.classList.remove("hidden");
         feedback.classList.add("bad");
-        feedback.innerHTML = "\u23F1 Time's up! It was <b>" + (q.correct || "") + "</b>";
-        submitAnswer(false, 99999);
+        feedback.innerHTML = "\u23F1 Time's up! The answer was <b>" + answerText(q) + "</b>";
+        submitAnswer(false, 99999, { q: q, given: "(no answer \u2014 time's up)" });
       });
     }
+  }
+
+  function answerText(q) {
+    if (q.type === "draw" || q.type === "decode") return SQQuestions.equationText(q.line);
+    if (q.type === "sysgraph") {
+      return "A: " + SQQuestions.equationText(q.lineA) + " &nbsp;&bull;&nbsp; B: " + SQQuestions.equationText(q.lineB);
+    }
+    return q.correct; // mc, sysfind, syspoint
   }
 
   function lockChips(chips, chosen, correct) {
@@ -400,7 +563,7 @@
     feedback.innerHTML = correct
       ? "\u2705 NICE!"
       : "\u274C Nope \u2014 the answer was <b>" + q.correct + "</b>";
-    submitAnswer(correct, Date.now() - S.qStart);
+    submitAnswer(correct, Date.now() - S.qStart, { q: q, given: opt });
   }
 
   function checkDecode(q, mIn, bIn, feedback, area) {
@@ -416,7 +579,8 @@
     } else {
       feedback.innerHTML = "\u274C Nope \u2014 the code was <b>" + SQQuestions.equationText(q.line) + "</b>";
     }
-    submitAnswer(correct, Date.now() - S.qStart);
+    var givenTxt = "slope " + (mIn.value.trim() || "?") + ", y-int " + (bIn.value.trim() || "?");
+    submitAnswer(correct, Date.now() - S.qStart, { q: q, given: givenTxt });
   }
 
   function checkDraw(q, feedback, area) {
@@ -434,7 +598,10 @@
     feedback.innerHTML = correct
       ? "\u2705 PERFECT LINE! <b>" + SQQuestions.equationText(q.line) + "</b>"
       : "\u274C Not quite \u2014 your line has slope <b>" + (ln ? SQQuestions.slopeText(ln) : "?") + "</b> and y-int <b>" + (ln ? SQQuestions.interceptText(ln) : "?") + "</b>";
-    submitAnswer(correct, Date.now() - S.qStart);
+    var givenTxt = ln
+      ? "slope " + SQQuestions.slopeText(ln) + ", y-int " + SQQuestions.interceptText(ln)
+      : "a vertical line (undefined slope)";
+    submitAnswer(correct, Date.now() - S.qStart, { q: q, given: givenTxt, givenLine: ln });
   }
 
   function checkSysGraph(q, feedback) {
@@ -455,11 +622,14 @@
     feedback.innerHTML = correct
       ? "\u2705 SYSTEM SOLVED! They cross at <b>" + SQQuestions.coordText(q.x0, q.y0) + "</b>"
       : "\u274C Line A " + (okA ? "\u2714" : "\u2718") + " &nbsp;Line B " + (okB ? "\u2714" : "\u2718") + " &mdash; check your slopes &amp; y-intercepts!";
-    submitAnswer(correct, Date.now() - S.qStart);
+    var givenTxt = "A: " + (lnA ? SQQuestions.slopeText(lnA) + ", y-int " + SQQuestions.interceptText(lnA) : "?") +
+      " &bull; B: " + (lnB ? SQQuestions.slopeText(lnB) + ", y-int " + SQQuestions.interceptText(lnB) : "?");
+    submitAnswer(correct, Date.now() - S.qStart, { q: q, given: givenTxt });
   }
 
-  function submitAnswer(correct, ms) {
+  function submitAnswer(correct, ms, review) {
     SQGame.stopTimer();
+    if (!correct && review) S.history.push(review);
     var prevLevel = SQGame.getLevel().level;
     SQGame.recordAnswer(correct, ms);
     SQGame.updateHUD();
@@ -481,6 +651,63 @@
         if (newLevel > prevLevel) showLevelUp(newLevel);
       }
     }, correct ? 900 : 1800);
+  }
+
+  // ---------- review missed questions ----------
+  function reviewPromptHTML(q) {
+    if (q.type === "draw") return "Graph this line:<br><b>" + SQQuestions.equationText(q.line) + "</b>";
+    if (q.type === "decode") return "A line is hiding on the grid. Crack the code!";
+    if (q.type === "sysgraph") {
+      return "Graph this system:<br>A: <b>" + SQQuestions.equationText(q.lineA) + "</b><br>B: <b>" + SQQuestions.equationText(q.lineB) + "</b>";
+    }
+    if (q.type === "sysfind") return "Where do lines A &amp; B cross?";
+    if (q.type === "syspoint") return "Which point is the solution to this system?";
+    return (q.title || "Question") + (q.eq ? "<br><b>" + q.eq + "</b>" : "");
+  }
+
+  function reviewCard(entry) {
+    var q = entry.q;
+    var card = el("div", "review-card");
+
+    var head = el("div", "review-head");
+    head.appendChild(el("span", "review-mark", "\u2716"));
+    head.appendChild(el("span", null, "Missed question"));
+    card.appendChild(head);
+
+    var prompt = el("div", "review-prompt");
+    prompt.innerHTML = reviewPromptHTML(q);
+    card.appendChild(prompt);
+
+    var hasGraph = q.type === "draw" || q.type === "decode" || q.type === "sysgraph" ||
+      q.type === "sysfind" || q.type === "syspoint";
+    if (hasGraph) {
+      var specs = [];
+      var mark = null;
+      if (q.type === "draw" || q.type === "decode") {
+        specs.push({ line: q.line, color: "#ffc94d", label: "correct", showPts: true });
+        if (entry.givenLine) specs.push({ line: entry.givenLine, color: "#ff5470", dashed: true, label: "your line" });
+      } else {
+        specs.push({ line: q.lineA, color: "#4f8cff", label: "A" });
+        specs.push({ line: q.lineB, color: "#3ddc84", label: "B" });
+        mark = (typeof q.x0 === "number") ? [q.x0, q.y0] : null;
+      }
+      var gwrap = el("div", "review-graph");
+      renderSolutionGraph(gwrap, specs, mark);
+      card.appendChild(gwrap);
+    }
+
+    var answers = el("div", "review-answers");
+    var yourRow = el("div", "ra-row wrong");
+    yourRow.appendChild(el("span", "ra-label", "Your answer"));
+    yourRow.appendChild(el("span", "ra-val", entry.given || "?"));
+    answers.appendChild(yourRow);
+    var corRow = el("div", "ra-row right");
+    corRow.appendChild(el("span", "ra-label", "Correct"));
+    corRow.appendChild(el("span", "ra-val", answerText(q)));
+    answers.appendChild(corRow);
+    card.appendChild(answers);
+
+    return card;
   }
 
   // ---------- results ----------
@@ -512,6 +739,16 @@
       stats.appendChild(r);
     });
     card.appendChild(stats);
+
+    // review missed questions so the student can learn from them
+    if (S.history && S.history.length) {
+      var rev = el("div", "review-section");
+      rev.appendChild(el("div", "section-title", "\u{1F4DA} Review Misses (" + S.history.length + ")"));
+      S.history.forEach(function (entry) {
+        rev.appendChild(reviewCard(entry));
+      });
+      card.appendChild(rev);
+    }
 
     // newly crossed reward tiers
     var unlockedTiers = [];

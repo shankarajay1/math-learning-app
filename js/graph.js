@@ -7,6 +7,8 @@ var SQGraph = (function () {
   var onPoint = null, dragging = -1;
 
   var COL_A = "#4f8cff", COL_B = "#3ddc84";
+  var GRAB_R = 0.8;          // grab radius in grid units (bigger = easier to re-grab a point)
+  var activeId = null;        // pointerId of the active touch/mouse
 
   function evalT(x) { return (target.mNum / target.mDen) * x + target.b; }
 
@@ -17,15 +19,19 @@ var SQGraph = (function () {
     return [Math.round(((px - ox) / scale) * 2) / 2, Math.round(((oy - py) / scale) * 2) / 2];
   }
 
+  function maxPoints() { return drawMode === "dual" ? 4 : 2; }
+
   function onDown(e) {
     if (readonly) { if (e.preventDefault) e.preventDefault(); return; }
+    if (activeId !== null && e.pointerId !== activeId) return;
+    activeId = e.pointerId;
     var pos = graphPos(e);
     var idx = -1;
     for (var i = 0; i < points.length; i++) {
-      if (Math.abs(points[i][0] - pos[0]) < 0.45 && Math.abs(points[i][1] - pos[1]) < 0.45) { idx = i; break; }
+      if (Math.abs(points[i][0] - pos[0]) < GRAB_R && Math.abs(points[i][1] - pos[1]) < GRAB_R) { idx = i; break; }
     }
     if (idx < 0) {
-      if (points.length >= (drawMode === "dual" ? 4 : 2)) points = [];
+      if (points.length >= maxPoints()) points = [];
       points.push(pos);
       idx = points.length - 1;
     }
@@ -37,11 +43,18 @@ var SQGraph = (function () {
 
   function onMove(e) {
     if (dragging < 0 || points.length === 0) return;
+    if (activeId !== null && e.pointerId !== activeId) return;
     points[dragging] = graphPos(e);
     draw();
+    notify();
   }
 
-  function onUp() { dragging = -1; notify(); }
+  function onUp(e) {
+    if (activeId !== null && e && e.pointerId !== undefined && e.pointerId !== activeId) return;
+    dragging = -1;
+    activeId = null;
+    notify();
+  }
 
   function notify() { if (onPoint) onPoint(points.length); }
 
@@ -141,6 +154,19 @@ var SQGraph = (function () {
       sysLine(systemLines[1], COL_B, "B");
     }
 
+    // Dashed guides from the point being dragged down to both axes, so the
+    // student can see exactly which x and y values they are choosing.
+    if (dragging >= 0 && points[dragging]) {
+      var gd = points[dragging];
+      var gx = ox + gd[0] * scale, gy = oy - gd[1] * scale;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.4)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx, oy); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(ox, gy); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
     var dual = drawMode === "dual";
     for (var k = 0; k < points.length; k++) {
       dot(points[k][0], points[k][1], (dual && k >= 2) ? COL_B : COL_A, false);
@@ -190,6 +216,17 @@ var SQGraph = (function () {
   function clearPoints() { points = []; draw(); }
   function redraw() { draw(); }
 
+  // Programmatic point editing, used by the on-screen coordinate steppers so
+  // students on a touch screen can place points precisely without dragging.
+  function setPoint(index, x, y) {
+    var max = drawMode === "dual" ? 4 : 2;
+    if (index < 0 || index >= max) return;
+    while (points.length <= index) points.push([0, 0]);
+    points[index] = [x, y];
+    draw();
+    notify();
+  }
+
   function setSystemLines(a, b) {
     systemLines = (a && b) ? [a, b] : null;
     draw();
@@ -205,6 +242,7 @@ var SQGraph = (function () {
   return {
     init: init, draw: redraw, setTarget: setTarget,
     getPoints: getPoints, getTarget: getTarget, setOnPoint: setOnPoint, clear: clearPoints,
+    setPoint: setPoint,
     setSystemLines: setSystemLines, setDrawMode: setDrawMode, setReadonly: setReadonly
   };
 })();

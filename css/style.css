@@ -240,3 +240,50 @@ canvas { display: block; width: 100%; height: auto; border-radius: 12px; cursor:
 }
 .overlay-card .big { font-size: 60px; }
 .overlay-card h2 { color: var(--gold); margin: 10px 0 4px; }
+
+/* ===== Coordinate steppers (touch-friendly precise point entry) ===== */
+.stepper-panel {
+  display: flex; flex-direction: column; gap: 8px;
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 14px; padding: 10px;
+}
+.stepper-row { display: flex; align-items: center; gap: 8px; }
+.stepper-label { width: 46px; font-size: 13px; font-weight: 800; }
+.stepper-group { display: flex; align-items: center; gap: 4px; }
+.step-btn {
+  width: 44px; height: 44px; border: none; border-radius: 10px;
+  background: rgba(255,255,255,0.1); color: var(--text);
+  font-size: 22px; font-weight: 800; cursor: pointer; line-height: 1;
+}
+.step-btn:active { transform: scale(.92); background: rgba(79,140,255,0.3); }
+.step-val {
+  min-width: 46px; text-align: center; font-size: 18px; font-weight: 800;
+  font-family: "Cambria Math", "Times New Roman", serif;
+}
+
+/* ===== Review misses ===== */
+.solution-graph { max-width: 320px; margin: 0 auto; }
+.review-section { margin-top: 20px; text-align: left; }
+.review-card {
+  background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 14px; padding: 12px; margin-bottom: 12px;
+}
+.review-head { display: flex; align-items: center; gap: 8px; font-weight: 800; margin-bottom: 8px; }
+.review-mark {
+  width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(255,84,112,0.2); color: var(--bad); font-size: 12px; flex: none;
+}
+.review-prompt { font-size: 14px; color: var(--muted); margin-bottom: 10px; line-height: 1.5; }
+.review-prompt b { color: var(--text); font-family: "Cambria Math", "Times New Roman", serif; font-size: 16px; }
+.review-graph { margin-bottom: 4px; }
+.review-answers { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.ra-row {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px;
+}
+.ra-row.wrong { background: rgba(255,84,112,0.12); }
+.ra-row.right { background: rgba(61,220,132,0.12); }
+.ra-label {
+  font-size: 11px; text-transform: uppercase; letter-spacing: .5px;
+  color: var(--muted); min-width: 82px; flex: none;
+}
+.ra-val { font-size: 16px; font-weight: 800; font-family: "Cambria Math", "Times New Roman", serif; }

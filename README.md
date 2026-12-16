@@ -13,6 +13,32 @@ Built with plain HTML/CSS/JS — no build step, no dependencies. Hosted on GitHu
 | ⚡ **Quick Fire** | 8 rounds vs the clock (15s per question) |
 | 🐉 **Boss Battle** | Everything mixed, +50 XP bonus |
 
+## 📱 Touch-friendly graphing
+
+On a phone, a fingertip covers ~2 grid units, so dragging a point to an exact
+coordinate is hard. Slope Quest adds a **coordinate stepper** below the canvas
+for precise point entry:
+
+- **+/- buttons** nudge one coordinate at a time in 0.5 steps (matching the grid's snap)
+- **Live sync** — the stepper and canvas update each other in both directions
+- **Works for all graphing modes** — draw lines, graph systems, crack the code
+
+The stepper is especially useful on Android phones where the grid unit is ~24px
+(vs Android's 48px minimum touch target).
+
+## 📚 Review misses
+
+After each round, the results screen shows a **Review Misses** section with:
+
+- **Your answer vs correct** — side-by-side comparison for each missed question
+- **Static solution graph** — draws the correct line(s) so you can see what the
+  answer should have looked like
+- **Your line (dashed)** — for graphing modes, shows your wrong line in red dashed
+  next to the correct line in gold
+
+This helps you understand where you went wrong and learn from your mistakes
+before moving on to the next round.
+
 ## 🏆 Gamification
 
 - **XP & levels** — 10 ranks from *Slope Rookie* to *Slope Legend*

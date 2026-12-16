@@ -43,11 +43,13 @@ var SQQuestions = (function () {
       return "y = " + (ln.b < 0 ? "\u2212" + Math.abs(ln.b) : ln.b);
     } else {
       var coef;
-      if (ln.mDen === 1) coef = String(ln.mNum);
-      else coef = ln.mNum + "/" + ln.mDen;
-      if (ln.mNum === 1) coef = "";
-      else if (ln.mNum === -1) coef = "-";
-      else if (ln.mDen !== 1) coef = "(" + ln.mNum + "/" + ln.mDen + ")";
+      if (ln.mDen === 1) {
+        if (ln.mNum === 1) coef = "";
+        else if (ln.mNum === -1) coef = "-";
+        else coef = String(ln.mNum);
+      } else {
+        coef = "(" + ln.mNum + "/" + ln.mDen + ")";
+      }
       lhs = "y = " + coef + "x";
     }
     if (ln.b === 0) return lhs;
