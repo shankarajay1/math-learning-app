@@ -13,6 +13,15 @@ Standing instructions for any Copilot session working on this project:
    deploy), actually run it or read the code path that produces it.
 3. **Surgical changes.** This is a vanilla HTML/CSS/JS app with no build step and
    no dependencies. Keep it that way unless explicitly asked otherwise.
+4. **Never loop on verification.** Verify each change **once** — do not re-run the
+   same syntax check, smoke test, or page inspection in a loop, and do not
+   re-verify something already confirmed in the current task. If a check passes
+   or a second identical attempt fails, stop and report the result. When asked
+   for a status, report the current state decisively and move to the next
+   incomplete step — no spinning on baseless re-checks.
+5. **Touch-first usability.** The primary device is an Android phone. Interactive
+   controls need ≥44px touch targets, and any canvas/graphing interaction must
+   have a non-drag fallback (the coordinate stepper panel).
 
 ## Project context
 
@@ -42,13 +51,18 @@ Standing instructions for any Copilot session working on this project:
   `sysFindOptions` / `sysPointOptions` (4 unique options via `finishOptions`).
 - `js/graph.js` — SQGraph: canvas renderer, −8..8 range, 0.5-unit snap,
   `setTarget(line, showPts)`, `getPoints`/`getTarget`, pointer-drag points,
-  `setSystemLines(a,b)` (draw two labeled target lines A/B), `setDrawMode("dual")`
-  (4-point two-line drawing), `setReadonly(true)` (view-only grid).
-- `js/game.js` — SQGame: XP = 10 + min(streak×2, 20), +5 speed bonus (<3000ms),
-  timers, badges, `checkBadges()`.
+  `setPoint(index, x, y)` / `setOnPoint(fn)` (stepper ↔ canvas sync, notify on
+  change), `setSystemLines(a,b)` (draw two labeled target lines A/B),
+  `setDrawMode("dual")` (4-point two-line drawing), `setReadonly(true)`
+  (view-only grid, used for solution graphs in the review section).
 - `js/main.js` — screens & modes: graph/code/system/fire/boss; `timerFor`
   (fire=15s, boss=20s, system=0); results, vault, profile, level-up overlay, toasts.
   Systems mode: `sysLegend` (equation chips), `checkSysGraph` (validate drawn lines).
+  Touch usability: `buildStepperPanel(pointCount, labels)` renders ±0.5 stepper
+  buttons synced with the canvas. Learning aids: `renderSolutionGraph`,
+  `reviewCard`/`reviewPromptHTML`/`answerText` powers the Review Misses section;
+  `submitAnswer(correct, ms, review)` pushes missed questions (with the correct
+  answer + graph specs) onto `S.history` for end-of-round review.
 - Deploy: push to `main` → GitHub Pages serves `https://shankarajay1.github.io/math-learning-app/`.
   Repo must stay **public** for free Pages.
 
