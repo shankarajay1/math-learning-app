@@ -37,13 +37,18 @@ Standing instructions for any Copilot session working on this project:
 - `js/questions.js` — SQQuestions: `genLine(level)`, `equationText`,
   `slopeText`, `interceptText`, `parseNum`, MC builders (`mc2slopes`,
   `mc2intercept`, `mc2equation`, `mcFromPoints`), `buildOptions` (dedupes).
-  BASIC slopes [-3..3]; FRACS pairs up to 3.
+  BASIC slopes [-3..3]; FRACS pairs up to 3. Systems helpers: `genSystem(level)`
+  (two distinct integer slopes, solution in −4..4, |b|≤7), `coordText`,
+  `sysFindOptions` / `sysPointOptions` (4 unique options via `finishOptions`).
 - `js/graph.js` — SQGraph: canvas renderer, −8..8 range, 0.5-unit snap,
-  `setTarget(line, showPts)`, `getPoints`/`getTarget`, pointer-drag points.
+  `setTarget(line, showPts)`, `getPoints`/`getTarget`, pointer-drag points,
+  `setSystemLines(a,b)` (draw two labeled target lines A/B), `setDrawMode("dual")`
+  (4-point two-line drawing), `setReadonly(true)` (view-only grid).
 - `js/game.js` — SQGame: XP = 10 + min(streak×2, 20), +5 speed bonus (<3000ms),
   timers, badges, `checkBadges()`.
-- `js/main.js` — screens & modes: graph/code/fire/boss; `timerFor`
-  (fire=15s, boss=20s); results, vault, profile, level-up overlay, toasts.
+- `js/main.js` — screens & modes: graph/code/system/fire/boss; `timerFor`
+  (fire=15s, boss=20s, system=0); results, vault, profile, level-up overlay, toasts.
+  Systems mode: `sysLegend` (equation chips), `checkSysGraph` (validate drawn lines).
 - Deploy: push to `main` → GitHub Pages serves `https://shankarajay1.github.io/math-learning-app/`.
   Repo must stay **public** for free Pages.
 

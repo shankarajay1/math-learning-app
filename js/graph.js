@@ -3,7 +3,10 @@ var SQGraph = (function () {
   var canvas, ctx, W, H, ox, oy, scale;
   var points = [];
   var target = null, showTargetPts = false;
+  var systemLines = null, drawMode = "single", readonly = false;
   var onPoint = null, dragging = -1;
+
+  var COL_A = "#4f8cff", COL_B = "#3ddc84";
 
   function evalT(x) { return (target.mNum / target.mDen) * x + target.b; }
 
@@ -15,13 +18,14 @@ var SQGraph = (function () {
   }
 
   function onDown(e) {
+    if (readonly) { if (e.preventDefault) e.preventDefault(); return; }
     var pos = graphPos(e);
     var idx = -1;
     for (var i = 0; i < points.length; i++) {
       if (Math.abs(points[i][0] - pos[0]) < 0.45 && Math.abs(points[i][1] - pos[1]) < 0.45) { idx = i; break; }
     }
     if (idx < 0) {
-      if (points.length >= 2) points = [];
+      if (points.length >= (drawMode === "dual" ? 4 : 2)) points = [];
       points.push(pos);
       idx = points.length - 1;
     }
@@ -61,6 +65,27 @@ var SQGraph = (function () {
     ctx.font = "bold 12px sans-serif";
     ctx.textAlign = "left";
     ctx.fillText(text, ox + x * scale + 10, oy - y * scale - 8);
+  }
+
+  function userLine(p1, p2, color, letter) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(ox + p1[0] * scale, oy - p1[1] * scale);
+    ctx.lineTo(ox + p2[0] * scale, oy - p2[1] * scale);
+    ctx.stroke();
+    if (letter) label(letter, p2[0], p2[1], color);
+  }
+
+  function sysLine(ln, color, letter) {
+    var m = ln.mNum / ln.mDen;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(ox + -8.5 * scale, oy - (m * -8.5 + ln.b) * scale);
+    ctx.lineTo(ox + 8.5 * scale, oy - (m * 8.5 + ln.b) * scale);
+    ctx.stroke();
+    if (letter) label(letter, 0.4, ln.b, color);
   }
 
   function draw() {
@@ -111,21 +136,24 @@ var SQGraph = (function () {
       }
     }
 
-    ctx.fillStyle = "#4f8cff";
-    for (var k = 0; k < points.length; k++) {
-      dot(points[k][0], points[k][1], "#4f8cff", false);
+    if (systemLines) {
+      sysLine(systemLines[0], COL_A, "A");
+      sysLine(systemLines[1], COL_B, "B");
     }
-    if (points.length === 2) {
-      ctx.strokeStyle = "#4f8cff";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(ox + points[0][0] * scale, oy - points[0][1] * scale);
-      ctx.lineTo(ox + points[1][0] * scale, oy - points[1][1] * scale);
-      ctx.stroke();
+
+    var dual = drawMode === "dual";
+    for (var k = 0; k < points.length; k++) {
+      dot(points[k][0], points[k][1], (dual && k >= 2) ? COL_B : COL_A, false);
+    }
+    if (dual) {
+      if (points.length >= 2) userLine(points[0], points[1], COL_A, "A");
+      if (points.length >= 4) userLine(points[2], points[3], COL_B, "B");
+    } else if (points.length === 2) {
+      userLine(points[0], points[1], COL_A, null);
       var rise = points[1][1] - points[0][1];
       var run = points[1][0] - points[0][0];
       if (run !== 0) {
-        label("slope? " + rise + " up / " + run + " over", 0.5, -7.5, "#4f8cff");
+        label("slope? " + rise + " up / " + run + " over", 0.5, -7.5, COL_A);
       }
     }
   }
@@ -141,6 +169,9 @@ var SQGraph = (function () {
     points = [];
     target = null;
     showTargetPts = false;
+    systemLines = null;
+    drawMode = "single";
+    readonly = false;
     canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointermove", onMove);
     canvas.addEventListener("pointerup", onUp);
@@ -159,8 +190,21 @@ var SQGraph = (function () {
   function clearPoints() { points = []; draw(); }
   function redraw() { draw(); }
 
+  function setSystemLines(a, b) {
+    systemLines = (a && b) ? [a, b] : null;
+    draw();
+  }
+  function setDrawMode(mode) {
+    drawMode = mode === "dual" ? "dual" : "single";
+    draw();
+  }
+  function setReadonly(r) {
+    readonly = !!r;
+  }
+
   return {
     init: init, draw: redraw, setTarget: setTarget,
-    getPoints: getPoints, getTarget: getTarget, setOnPoint: setOnPoint, clear: clearPoints
+    getPoints: getPoints, getTarget: getTarget, setOnPoint: setOnPoint, clear: clearPoints,
+    setSystemLines: setSystemLines, setDrawMode: setDrawMode, setReadonly: setReadonly
   };
 })();

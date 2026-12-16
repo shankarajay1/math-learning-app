@@ -9,6 +9,7 @@ Built with plain HTML/CSS/JS — no build step, no dependencies. Hosted on GitHu
 |---|---|
 | 🎯 **Graph It** | Draw lines from an equation by tapping points on the grid |
 | 🔍 **Crack the Code** | Find the slope & y-intercept of a hidden line |
+| 🔀 **Crossfire** | Two lines, one point — solve the system of equations |
 | ⚡ **Quick Fire** | 8 rounds vs the clock (15s per question) |
 | 🐉 **Boss Battle** | Everything mixed, +50 XP bonus |
 
@@ -62,6 +63,7 @@ slope-quest/
 - Slope–intercept form \(y = mx + b\)
 - Positive, negative, zero, and fractional slopes
 - Converting between a graph, an equation, and two points
+- **Systems of equations** — finding the point where two lines cross (Crossfire mode)
 
 ## 🌱 Adding more concepts
 

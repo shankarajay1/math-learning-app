@@ -6,6 +6,7 @@
   var MODES = [
     { id: "graph", emoji: "\u{1F3AF}", name: "Graph It", desc: "Draw lines from an equation" },
     { id: "code", emoji: "\u{1F50D}", name: "Crack the Code", desc: "Find the equation behind a graph" },
+    { id: "system", emoji: "\u{1F500}", name: "Crossfire", desc: "Two lines, one point — solve the system" },
     { id: "fire", emoji: "\u26A1", name: "Quick Fire", desc: "8 rounds vs the clock" },
     { id: "boss", emoji: "\u{1F409}", name: "Boss Battle", desc: "Everything mixed. +50 XP bonus!" }
   ];
@@ -143,10 +144,25 @@
           qs.push({ type: "mc", title: "Which equation matches this description?", eq: "slope " + SQQuestions.slopeText(targetLn) + ", y-int " + SQQuestions.interceptText(targetLn), options: opts, correct: tEq });
         }
       }
+    } else if (mode === "system") {
+      var kinds = ["sysgraph", "sysfind", "syspoint"];
+      for (i = 0; i < 6; i++) {
+        var sys = SQQuestions.genSystem(lv);
+        var kind = kinds[i % 3];
+        if (kind === "sysgraph") {
+          qs.push({ type: "sysgraph", lineA: sys.a, lineB: sys.b, x0: sys.x0, y0: sys.y0 });
+        } else if (kind === "sysfind") {
+          var fo = SQQuestions.sysFindOptions(sys);
+          qs.push({ type: "sysfind", title: "Where do lines A & B cross?", lineA: sys.a, lineB: sys.b, options: fo.options, correct: fo.correct });
+        } else {
+          var po = SQQuestions.sysPointOptions(sys);
+          qs.push({ type: "syspoint", title: "Which point is the solution to this system?", lineA: sys.a, lineB: sys.b, options: po.options, correct: po.correct });
+        }
+      }
     } else if (mode === "boss") {
-      var pool2 = ["graph", "code", "fire"];
+      var pool2 = ["graph", "code", "system", "fire"];
       for (i = 0; i < 5; i++) {
-        var k = pool2[i % 3];
+        var k = pool2[i % pool2.length];
         var sub = buildQuestions(k);
         qs.push(sub[0]);
       }
@@ -194,6 +210,13 @@
 
     fill.style.width = Math.round((S.idx / S.qs.length) * 100) + "%";
     renderQuestion(stage);
+  }
+
+  function sysLegend(lineA, lineB) {
+    var leg = el("div", "sys-legend");
+    leg.appendChild(el("span", "eq-a", "A: " + SQQuestions.equationText(lineA)));
+    leg.appendChild(el("span", "eq-b", "B: " + SQQuestions.equationText(lineB)));
+    return leg;
   }
 
   function renderQuestion(stage) {
@@ -268,6 +291,71 @@
       stage.appendChild(feedback);
       SQGraph.init(cv2);
       SQGraph.setTarget(q.line, true);
+    } else if (q.type === "sysgraph") {
+      prompt.appendChild(el("div", null, "Graph this system:"));
+      prompt.appendChild(sysLegend(q.lineA, q.lineB));
+      prompt.appendChild(el("div", "hint", "Tap 2 points for line A (blue), then 2 points for line B (green)."));
+      var wrapS = el("div", "canvas-wrap");
+      var cvS = el("canvas");
+      cvS.width = 480; cvS.height = 480;
+      wrapS.appendChild(cvS);
+      area.appendChild(wrapS);
+      var btnRowS = el("div", "input-row");
+      var clearBtnS = el("button", "ghost-btn", "\u{1F9F} Clear");
+      clearBtnS.style.flex = "0 0 auto";
+      clearBtnS.addEventListener("click", function () { SQGraph.clear(); });
+      btnRowS.appendChild(clearBtnS);
+      var checkBtnS = el("button", "primary-btn", "Check \u2714");
+      checkBtnS.style.flex = "2 0 0";
+      checkBtnS.addEventListener("click", function () { checkSysGraph(q, feedback); });
+      btnRowS.appendChild(checkBtnS);
+      area.appendChild(btnRowS);
+      stage.appendChild(prompt);
+      stage.appendChild(area);
+      stage.appendChild(feedback);
+      SQGraph.init(cvS);
+      SQGraph.setDrawMode("dual");
+      SQGraph.setOnPoint(function (n) {
+        if (n === 2) {
+          var pts = SQGraph.getPoints();
+          var ln = SQQuestions.pointsToLine([pts[0], pts[1]]);
+          feedback.classList.remove("hidden", "good", "bad");
+          feedback.classList.add("good");
+          feedback.innerHTML = ln
+            ? "Line A: slope <b>" + SQQuestions.slopeText(ln) + "</b> &nbsp;\u2022&nbsp; y-int <b>" + SQQuestions.interceptText(ln) + "</b> &mdash; now tap 2 points for line B"
+            : "Line A locked in &mdash; now tap 2 points for line B";
+        } else if (n === 4) {
+          feedback.classList.remove("hidden", "good", "bad");
+          feedback.classList.add("good");
+          feedback.innerHTML = "Both lines in &mdash; hit <b>Check</b>!";
+        }
+      });
+    } else if (q.type === "sysfind" || q.type === "syspoint") {
+      prompt.appendChild(el("div", null, q.type === "sysfind"
+        ? "Solve the system by graphing &mdash; where do the lines cross?"
+        : "Solve the system &mdash; which point is the solution?"));
+      prompt.appendChild(sysLegend(q.lineA, q.lineB));
+      if (q.type === "sysfind") {
+        var wrapF = el("div", "canvas-wrap");
+        var cvF = el("canvas");
+        cvF.width = 480; cvF.height = 480;
+        wrapF.appendChild(cvF);
+        area.appendChild(wrapF);
+        SQGraph.init(cvF);
+        SQGraph.setTarget(null, false);
+        SQGraph.setSystemLines(q.lineA, q.lineB);
+        SQGraph.setReadonly(true);
+      }
+      var chipsF = el("div", "chip-row");
+      q.options.forEach(function (opt) {
+        var chip = el("button", "chip", opt);
+        chip.addEventListener("click", function () { checkMC(q, opt, chip, chipsF, feedback); });
+        chipsF.appendChild(chip);
+      });
+      area.appendChild(chipsF);
+      stage.appendChild(prompt);
+      stage.appendChild(area);
+      stage.appendChild(feedback);
     } else {
       // multiple choice
       prompt.appendChild(el("div", null, q.title));
@@ -346,6 +434,27 @@
     feedback.innerHTML = correct
       ? "\u2705 PERFECT LINE! <b>" + SQQuestions.equationText(q.line) + "</b>"
       : "\u274C Not quite \u2014 your line has slope <b>" + (ln ? SQQuestions.slopeText(ln) : "?") + "</b> and y-int <b>" + (ln ? SQQuestions.interceptText(ln) : "?") + "</b>";
+    submitAnswer(correct, Date.now() - S.qStart);
+  }
+
+  function checkSysGraph(q, feedback) {
+    var pts = SQGraph.getPoints();
+    if (pts.length < 4) {
+      feedback.classList.remove("hidden", "good", "bad");
+      feedback.classList.add("bad");
+      feedback.innerHTML = "\u270B Tap 2 points for EACH line first!";
+      return;
+    }
+    var lnA = SQQuestions.pointsToLine([pts[0], pts[1]]);
+    var lnB = SQQuestions.pointsToLine([pts[2], pts[3]]);
+    var okA = lnA && lnA.mNum / lnA.mDen === q.lineA.mNum / q.lineA.mDen && lnA.b === q.lineA.b;
+    var okB = lnB && lnB.mNum / lnB.mDen === q.lineB.mNum / q.lineB.mDen && lnB.b === q.lineB.b;
+    var correct = okA && okB;
+    feedback.classList.remove("hidden", "good", "bad");
+    feedback.classList.add(correct ? "good" : "bad");
+    feedback.innerHTML = correct
+      ? "\u2705 SYSTEM SOLVED! They cross at <b>" + SQQuestions.coordText(q.x0, q.y0) + "</b>"
+      : "\u274C Line A " + (okA ? "\u2714" : "\u2718") + " &nbsp;Line B " + (okB ? "\u2714" : "\u2718") + " &mdash; check your slopes &amp; y-intercepts!";
     submitAnswer(correct, Date.now() - S.qStart);
   }
 

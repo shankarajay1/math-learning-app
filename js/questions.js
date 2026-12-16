@@ -40,7 +40,7 @@ var SQQuestions = (function () {
   function equationText(ln) {
     var lhs;
     if (ln.mNum === 0) {
-      lhs = "y = 0";
+      return "y = " + (ln.b < 0 ? "\u2212" + Math.abs(ln.b) : ln.b);
     } else {
       var coef;
       if (ln.mDen === 1) coef = String(ln.mNum);
@@ -161,11 +161,75 @@ var SQQuestions = (function () {
   function lineMatches(ln, x, y) {
     return (ln.mNum / ln.mDen) * x + ln.b === y;
   }
+  // ---------- systems of equations ----------
+  function coordText(x, y) {
+    function n(v) { return v < 0 ? "\u2212" + Math.abs(v) : String(v); }
+    return "(" + n(x) + ", " + n(y) + ")";
+  }
+  function genSystem(level) {
+    var pool = level < 4 ? [-2, -1, 1, 2] : [-3, -2, -1, 1, 2, 3];
+    var maxC = level < 4 ? 3 : 4;
+    var i1 = randInt(0, pool.length - 1);
+    var i2 = randInt(0, pool.length - 2);
+    if (i2 >= i1) i2++;
+    var m1 = pool[i1], m2 = pool[i2];
+    var x0 = randInt(-maxC, maxC), y0 = randInt(-maxC, maxC);
+    var b1 = y0 - m1 * x0, b2 = y0 - m2 * x0;
+    var tries = 0;
+    while ((Math.abs(b1) > 7 || Math.abs(b2) > 7) && tries < 80) {
+      x0 = randInt(-maxC, maxC); y0 = randInt(-maxC, maxC);
+      b1 = y0 - m1 * x0; b2 = y0 - m2 * x0;
+      tries++;
+    }
+    if (Math.abs(b1) > 7 || Math.abs(b2) > 7) { x0 = 0; y0 = randInt(-4, 4); b1 = y0; b2 = y0; }
+    return {
+      a: { mNum: m1, mDen: 1, b: b1 },
+      b: { mNum: m2, mDen: 1, b: b2 },
+      x0: x0, y0: y0
+    };
+  }
+  function finishOptions(correct, dummies) {
+    var opts = [correct];
+    for (var i = 0; i < dummies.length && opts.length < 4; i++) {
+      if (dummies[i] !== correct && opts.indexOf(dummies[i]) < 0) opts.push(dummies[i]);
+    }
+    var guard = 0;
+    while (opts.length < 4) {
+      var c = coordText(randInt(-5, 5), randInt(-5, 5));
+      if (opts.indexOf(c) < 0) opts.push(c);
+      guard++;
+      if (guard > 80) opts.push(coordText(randInt(-9, 9), randInt(-9, 9)));
+    }
+    return { options: shuffle(opts), correct: correct };
+  }
+  function sysFindOptions(sys) {
+    var correct = coordText(sys.x0, sys.y0);
+    var dummies = [
+      coordText(sys.y0, sys.x0),
+      coordText(sys.x0 + 1, sys.y0),
+      coordText(sys.x0, sys.y0 + 1),
+      coordText(sys.x0 - 1, sys.y0 - 1)
+    ];
+    return finishOptions(correct, dummies);
+  }
+  function sysPointOptions(sys) {
+    var m1 = sys.a.mNum / sys.a.mDen, b1 = sys.a.b;
+    var m2 = sys.b.mNum / sys.b.mDen, b2 = sys.b.b;
+    var correct = coordText(sys.x0, sys.y0);
+    var dummies = [
+      coordText(sys.x0 + 1, m1 * (sys.x0 + 1) + b1),
+      coordText(sys.x0 - 1, m2 * (sys.x0 - 1) + b2),
+      coordText(sys.x0 + 2, m1 * (sys.x0 + 2) + b1)
+    ];
+    return finishOptions(correct, dummies);
+  }
   return {
     genLine: genLine, evalLine: evalLine, pointsOn: pointsOn,
     equationText: equationText, slopeText: slopeText, interceptText: interceptText,
     parseNum: parseNum, pointsToLine: pointsToLine, lineMatches: lineMatches,
     mc2slopes: mc2slopes, mc2intercept: mc2intercept, mc2equation: mc2equation,
-    mcFromPoints: mcFromPoints
+    mcFromPoints: mcFromPoints,
+    genSystem: genSystem, coordText: coordText,
+    sysFindOptions: sysFindOptions, sysPointOptions: sysPointOptions
   };
 })();
