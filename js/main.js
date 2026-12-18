@@ -55,6 +55,8 @@
   function toast(msg, gold) {
     if (!toastEl) {
       toastEl = el("div", "toast");
+      toastEl.setAttribute("role", "status");
+      toastEl.setAttribute("aria-live", "polite");
       document.body.appendChild(toastEl);
     }
     toastEl.textContent = msg;
@@ -272,6 +274,7 @@
     var top = el("div", "play-top");
     var back = el("button", "icon-btn", "\u2715");
     back.title = "Quit";
+    back.setAttribute("aria-label", "Quit");
     back.addEventListener("click", showMenu);
     top.appendChild(back);
     var prog = el("div", "play-progress");
@@ -291,7 +294,7 @@
     var stage = el("div", "q-stage");
     s.appendChild(stage);
 
-    fill.style.width = Math.round((S.idx / S.total) * 100) + "%";
+    fill.style.transform = "scaleX(" + (S.idx / S.total) + ")";
     renderQuestion(stage);
   }
 
@@ -313,6 +316,8 @@
 
   function buildStepperPanel(pointCount, labels) {
     var panel = el("div", "stepper-panel");
+    panel.setAttribute("role", "group");
+    panel.setAttribute("aria-label", "Coordinate stepper");
     var valEls = [];
 
     function adjust(idx, axis, delta) {
@@ -368,6 +373,8 @@
   function renderSolutionGraph(container, specs, markPoint) {
     var wrap = el("div", "canvas-wrap solution-graph");
     var cv = el("canvas");
+    cv.setAttribute("role", "img");
+    cv.setAttribute("aria-label", "Solution graph");
     var size = 300;
     cv.width = size; cv.height = size;
     wrap.appendChild(cv);
@@ -450,6 +457,7 @@
     var prompt = el("div", "question-prompt");
     var area = el("div", "answer-area");
     var feedback = el("div", "feedback hidden");
+    feedback.setAttribute("aria-live", "polite");
 
     if (q.type === "draw") {
       prompt.appendChild(el("div", null, "Draw this line on the grid:"));
@@ -457,6 +465,8 @@
       prompt.appendChild(el("div", "hint", "Tap two points on the grid, or use the +/− buttons to place them exactly."));
       var wrap = el("div", "canvas-wrap");
       var cv = el("canvas");
+      cv.setAttribute("role", "img");
+      cv.setAttribute("aria-label", "Graph grid");
       cv.width = 480; cv.height = 480;
       wrap.appendChild(cv);
       area.appendChild(wrap);
@@ -497,6 +507,8 @@
       prompt.appendChild(el("div", "hint", "Use the two marked points. Slope = rise \u00F7 run."));
       var wrap2 = el("div", "canvas-wrap");
       var cv2 = el("canvas");
+      cv2.setAttribute("role", "img");
+      cv2.setAttribute("aria-label", "Graph grid");
       cv2.width = 480; cv2.height = 480;
       wrap2.appendChild(cv2);
       area.appendChild(wrap2);
@@ -514,6 +526,11 @@
       area.appendChild(row);
       var goBtn = el("button", "primary-btn", "Decode \u{1F513}");
       goBtn.addEventListener("click", function () { checkDecode(q, mIn, bIn, feedback, area); });
+      [mIn, bIn].forEach(function (inp) {
+        inp.addEventListener("keydown", function (ev) {
+          if (ev.key === "Enter") { ev.preventDefault(); goBtn.click(); }
+        });
+      });
       area.appendChild(goBtn);
       stage.appendChild(prompt);
       stage.appendChild(area);
@@ -526,6 +543,8 @@
       prompt.appendChild(el("div", "hint", "Tap 2 points for line A (blue), then 2 for line B (green) — or use the +/− buttons."));
       var wrapS = el("div", "canvas-wrap");
       var cvS = el("canvas");
+      cvS.setAttribute("role", "img");
+      cvS.setAttribute("aria-label", "Graph grid");
       cvS.width = 480; cvS.height = 480;
       wrapS.appendChild(cvS);
       area.appendChild(wrapS);
@@ -575,6 +594,8 @@
       if (q.type === "sysfind") {
         var wrapF = el("div", "canvas-wrap");
         var cvF = el("canvas");
+        cvF.setAttribute("role", "img");
+        cvF.setAttribute("aria-label", "Graph grid");
         cvF.width = 480; cvF.height = 480;
         wrapF.appendChild(cvF);
         area.appendChild(wrapF);

@@ -5,7 +5,7 @@ var SQStore = (function () {
     xp: 0, streak: 0, bestStreak: 0,
     totalCorrect: 0, totalAnswered: 0, fastestMs: 0,
     days: { last: "", count: 0 },
-    badges: [], avatar: "\u{1F680}", theme: "default",
+    badges: [], avatar: "\u{1F680}",
     tiers: [
       { xp: 200, label: "30 min extra screen time" },
       { xp: 500, label: "Pick movie night" },

@@ -28,7 +28,7 @@ var SQGame = (function () {
     if (hudXp) hudXp.textContent = state.xp;
     if (hudStreak) hudStreak.textContent = state.streak;
     if (hudAvatar) hudAvatar.textContent = state.avatar;
-    if (xpFill) xpFill.style.width = info.pct + "%";
+    if (xpFill) xpFill.style.transform = "scaleX(" + (info.pct / 100) + ")";
   }
 
   function addXP(amount) {
