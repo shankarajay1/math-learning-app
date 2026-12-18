@@ -287,3 +287,73 @@ canvas { display: block; width: 100%; height: auto; border-radius: 12px; cursor:
   color: var(--muted); min-width: 82px; flex: none;
 }
 .ra-val { font-size: 16px; font-weight: 800; font-family: "Cambria Math", "Times New Roman", serif; }
+
+/* ---------- splash screen ---------- */
+.splash-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  background: linear-gradient(135deg, var(--bg) 0%, #1a1a2e 100%);
+}
+.splash-content {
+  text-align: center;
+  max-width: 420px;
+  padding: 32px 24px;
+}
+.splash-logo {
+  font-size: 72px;
+  margin-bottom: 12px;
+  filter: drop-shadow(0 4px 12px rgba(79,140,255,0.4));
+}
+.splash-title {
+  font-size: 32px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  margin: 0 0 8px;
+  color: var(--accent);
+}
+.splash-tagline {
+  font-size: 15px;
+  color: var(--muted);
+  margin: 0 0 32px;
+}
+.splash-units {
+  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 28px;
+  text-align: left;
+}
+.splash-units-title {
+  font-size: 14px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--muted);
+  margin: 0 0 14px;
+  text-align: center;
+}
+.splash-unit-item {
+  font-size: 15px;
+  font-weight: 600;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.splash-unit-item:last-child {
+  border-bottom: none;
+}
+.splash-start {
+  width: 100%;
+  font-size: 18px;
+  font-weight: 800;
+  padding: 16px;
+  margin-bottom: 20px;
+}
+.splash-footer {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0;
+  opacity: 0.7;
+}

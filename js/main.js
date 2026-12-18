@@ -68,6 +68,53 @@
 
   function freshScreen() { SQGame.stopTimer(); S = null; }
 
+  // ---------- splash screen ----------
+  function showSplash() {
+    freshScreen();
+    var s = screen();
+    s.className = "screen active splash-screen";
+    
+    var splash = el("div", "splash-content");
+    
+    var logo = el("div", "splash-logo", "📈");
+    splash.appendChild(logo);
+    
+    var title = el("h1", "splash-title", "SLOPE QUEST");
+    splash.appendChild(title);
+    
+    var tagline = el("p", "splash-tagline", "Master slopes, lines, and systems of equations!");
+    splash.appendChild(tagline);
+    
+    var unitsSection = el("div", "splash-units");
+    var unitsTitle = el("h2", "splash-units-title", "📚 Units Covered");
+    unitsSection.appendChild(unitsTitle);
+    
+    var unitsList = [
+      "• Rigid Motions & Transformations",
+      "• Slope & Linear Equations", 
+      "• Systems of Equations",
+      "• Graphing & Coordinate Geometry"
+    ];
+    
+    unitsList.forEach(function(text) {
+      var item = el("div", "splash-unit-item", text);
+      unitsSection.appendChild(item);
+    });
+    
+    splash.appendChild(unitsSection);
+    
+    var startBtn = el("button", "primary-btn splash-start", "Start Quest 🚀");
+    startBtn.addEventListener("click", function() {
+      showMenu();
+    });
+    splash.appendChild(startBtn);
+    
+    var footer = el("p", "splash-footer", "Double-entry junior math, 2026–27");
+    splash.appendChild(footer);
+    
+    s.appendChild(splash);
+  }
+
   // ---------- menu ----------
   function showMenu() {
     freshScreen();
@@ -937,7 +984,7 @@
   function boot() {
     SQGame.init();
     document.getElementById("btn-home").addEventListener("click", showMenu);
-    showMenu();
+    showSplash();
   }
 
   if (document.readyState === "loading") {

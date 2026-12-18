@@ -27,6 +27,73 @@ var SQQuestions = (function () {
     var b = randInt(-5, 5);
     return { mNum: mNum, mDen: mDen, b: b };
   }
+
+  // ========== MATH ENGINE INTEGRITY TESTS ==========
+  // Verify critical math operations produce correct results
+  function testMathEngine() {
+    var errors = [];
+
+    // Test genLine produces valid rational slopes
+    for (var lvl = 1; lvl <= 10; lvl++) {
+      for (var i = 0; i < 20; i++) {
+        var ln = genLine(lvl);
+        if (typeof ln.mNum !== "number" || typeof ln.mDen !== "number" || typeof ln.b !== "number") {
+          errors.push("genLine(" + lvl + "): invalid return type");
+        }
+        if (ln.mDen === 0) {
+          errors.push("genLine(" + lvl + "): mDen=0");
+        }
+        if (Math.abs(ln.b) > 5) {
+          errors.push("genLine(" + lvl + "): b out of range");
+        }
+      }
+    }
+
+    // Test evalLine accuracy
+    var testLine = { mNum: 1, mDen: 2, b: 3 };
+    if (evalLine(testLine, 0) !== 3) errors.push("evalLine: x=0 failed");
+    if (evalLine(testLine, 2) !== 4) errors.push("evalLine: slope calculation failed");
+
+    // Test pointsOn generates points on the line
+    var pts = pointsOn(testLine);
+    if (pts.length !== 2) errors.push("pointsOn: should return 2 points");
+    var p0 = pts[0], p1 = pts[1];
+    if (evalLine(testLine, p0[0]) !== p0[1]) errors.push("pointsOn: first point not on line");
+    if (evalLine(testLine, p1[0]) !== p1[1]) errors.push("pointsOn: second point not on line");
+
+    // Test parseNum handles fraction input
+    var parsed = parseNum("3/4");
+    if (Math.abs(parsed - 0.75) > 1e-6) errors.push("parseNum: fraction parsing failed");
+    parsed = parseNum("-5/2");
+    if (Math.abs(parsed + 2.5) > 1e-6) errors.push("parseNum: negative fraction failed");
+
+    // Test equationText renders multiple forms
+    function eq1(ln) { return equationText(ln); }
+    var ln1 = { mNum: 1, mDen: 1, b: 0 };
+    var ln2 = { mNum: 0, mDen: 1, b: 5 };
+    var ln3 = { mNum: 2, mDen: 3, b: -2 };
+    if (eq1(ln1) !== "y = x") errors.push("equationText: simple line failed");
+    if (equationText(ln2) !== "y = 5") errors.push("equationText: horizontal line failed");
+    if (equationText(ln3).indexOf("(2/3)x") < 0) errors.push("equationText: fractional line failed");
+
+    // Since this is a node.js environment; we're just reporting errors
+    if (errors.length > 0) {
+      throw new Error("Math engine validation failed:\n" + errors.join("\n"));
+    }
+    return true;
+  }
+
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = {
+      genLine, evalLine, pointsOn, equationText, slopeText, interceptText,
+      parseNum, pointsToLine, lineMatches, allSlopes, buildOptions,
+      mc2slopes, mc2intercept, mc2equation, mcFromPoints,
+      genSystem, coordText, sysFindOptions, sysPointOptions,
+      testMathEngine
+    };
+    // Run validation on module load
+    testMathEngine();
+  }
   function evalLine(ln, x) { return (ln.mNum / ln.mDen) * x + ln.b; }
   function pointsOn(ln) {
     var x1 = 0, y1 = ln.b;
@@ -78,7 +145,7 @@ var SQQuestions = (function () {
       if (n === 0) continue;
       list.push(String(n));
     }
-    var fracs = [[1, 2], [-1, 2], [1, 3], [2, 3], [2, 3], [3, 2], [-3, 2], [-2, 3]];
+    var fracs = [[1, 2], [-1, 2], [1, 3], [2, 3], [-2, 3], [3, 2], [-3, 2]];
     for (var i = 0; i < fracs.length; i++) {
       list.push(fmtNum(fracs[i][0], fracs[i][1]));
     }
@@ -225,6 +292,85 @@ var SQQuestions = (function () {
     ];
     return finishOptions(correct, dummies);
   }
+  // ========== MATH ENGINE INTEGRITY CHECKS ==========
+  // Comprehensive validation to catch calculation errors at startup
+  (function validateMathEngine() {
+    var errors = [];
+
+    // Test genLine produces valid lines across all levels
+    for (var lvl = 1; lvl <= 10; lvl++) {
+      for (var i = 0; i < 50; i++) {
+        var ln = genLine(lvl);
+        if (typeof ln.mNum !== "number" || typeof ln.mDen !== "number" || typeof ln.b !== "number") {
+          errors.push("genLine(" + lvl + "): invalid type");
+        }
+        if (ln.mDen === 0) {
+          errors.push("genLine(" + lvl + "): mDen=0");
+        }
+        if (Math.abs(ln.b) > 5) {
+          errors.push("genLine(" + lvl + "): b outside [-5,5]");
+        }
+      }
+    }
+
+    // Test pointsOn produces points on the line
+    var testLn = { mNum: 2, mDen: 3, b: -2 };
+    var pts = pointsOn(testLn);
+    if (pts.length !== 2) errors.push("pointsOn: wrong point count");
+    var p0 = pts[0], p1 = pts[1];
+    if (evalLine(testLn, p0[0]) !== p0[1]) errors.push("pointsOn: first point not on line");
+    if (evalLine(testLn, p1[0]) !== p1[1]) errors.push("pointsOn: second point not on line");
+
+    // Test parseNum handles all fraction formats
+    var cases = [
+      ["3/4", 0.75],
+      ["-5/2", -2.5],
+      ["0/5", 0],
+      ["1/1", 1]
+    ];
+    for (i = 0; i < cases.length; i++) {
+      var input = cases[i][0], expected = cases[i][1];
+      var result = parseNum(input);
+      if (Math.abs(result - expected) > 1e-6) {
+        errors.push("parseNum('" + input + "') returned " + result + ", expected " + expected);
+      }
+    }
+
+    // Test equationText renders correctly
+    var ln1 = { mNum: 1, mDen: 1, b: 0 };
+    var ln2 = { mNum: 0, mDen: 1, b: 5 };
+    var ln3 = { mNum: 2, mDen: 3, b: -2 };
+    var ln4 = { mNum: -1, mDen: 2, b: 3 };
+
+    if (equationText(ln1) !== "y = x") errors.push("equationText: simple line failed");
+    if (equationText(ln2) !== "y = 5") errors.push("equationText: horizontal line failed");
+    if (equationText(ln3).indexOf("(2/3)x") < 0) errors.push("equationText: fractional line failed");
+    if (equationText(ln4).indexOf("-") < 0) errors.push("equationText: negative slope failed");
+
+    // Test allSlopes returns unique values
+    var slopes = allSlopes();
+    if (slopes.length === 0) errors.push("allSlopes: empty");
+    var seen = {};
+    for (i = 0; i < slopes.length; i++) {
+      var s = slopes[i];
+      if (seen[s]) errors.push("allSlopes: duplicate '" + s + "'");
+      seen[s] = true;
+      var n = parseNum(s);
+      if (n < -4 || n > 4) {
+        errors.push("allSlopes: out of range '" + s + "'");
+      }
+    }
+
+    // Test gcd reduces properly
+    if (gcd(4, 6) !== 2) errors.push("gcd(4,6): should be 2");
+    if (gcd(-4, 6) !== 2) errors.push("gcd(-4,6): should be 2");
+    if (gcd(0, 5) !== 5) errors.push("gcd(0,5): should be 5");
+
+    if (errors.length > 0) {
+      throw new Error("Math engine validation failed:\n" + errors.join("\n"));
+    }
+  })();
+
   return {
     genLine: genLine, evalLine: evalLine, pointsOn: pointsOn,
     equationText: equationText, slopeText: slopeText, interceptText: interceptText,
