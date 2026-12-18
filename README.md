@@ -42,6 +42,11 @@ before moving on to the next round.
 ## 🏆 Gamification
 
 - **XP & levels** — 10 ranks from *Slope Rookie* to *Slope Legend*
+- **Adaptive difficulty** — questions are drawn at your current level, then the
+  tier ramps *within* each round: every correct answer climbs the tier one step,
+  every wrong answer steps it down. The live tier shows in the play HUD (⚡ Tier N).
+- **Randomized questions** — fresh lines every round, with per-round dedupe so no
+  duplicate equations appear twice in the same session
 - **Streaks** — consecutive correct answers earn bonus XP; speed bonus for fast answers (<3s)
 - **Badges** — 15 badges (First Correct, Hot Streak, Century, Level 50, …)
 - **Reward Vault** — real-world rewards unlocked at XP thresholds.

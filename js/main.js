@@ -145,84 +145,115 @@
     s.appendChild(foot);
   }
 
-  // ---------- question builders ----------
-  function buildQuestions(mode) {
-    var lv = SQGame.getLevel().level;
-    var qs = [];
-    var i;
+  // ---------- adaptive difficulty & question builders ----------
+  // Difficulty is anchored to the student's XP level at round start, then ramps
+  // WITHIN the round: every correct answer raises the tier by one step, and
+  // every wrong answer decays it by one step (gradual — never a full reset).
+  // Questions are generated lazily, one at a time, so each new question uses
+  // the tier earned by answers so far. Per-round dedupe keeps every line unique.
+  var ROUND_COUNTS = { graph: 5, code: 5, fire: 8, system: 6, boss: 5 };
+
+  function lineKey(ln) { return ln.mNum + "/" + ln.mDen + "|" + ln.b; }
+  function sysKey(sys) { return lineKey(sys.a) + "#" + lineKey(sys.b); }
+
+  function genUniqueLine(lv) {
+    var ln = SQQuestions.genLine(lv), tries = 0;
+    while (S.used[lineKey(ln)] && tries < 30) { ln = SQQuestions.genLine(lv); tries++; }
+    S.used[lineKey(ln)] = true;
+    return ln;
+  }
+
+  function genUniqueSystem(lv) {
+    var sys = SQQuestions.genSystem(lv), tries = 0;
+    while (S.used[sysKey(sys)] && tries < 30) { sys = SQQuestions.genSystem(lv); tries++; }
+    S.used[sysKey(sys)] = true;
+    return sys;
+  }
+
+  function effLevel() {
+    if (!S) return SQGame.getLevel().level;
+    return Math.max(1, Math.min(10, S.base + S.momentum));
+  }
+
+  function makeQuestion(mode, i, lv) {
     if (mode === "graph") {
-      for (i = 0; i < 5; i++) qs.push({ type: "draw", line: SQQuestions.genLine(lv) });
-    } else if (mode === "code") {
-      for (i = 0; i < 5; i++) qs.push({ type: "decode", line: SQQuestions.genLine(lv) });
-    } else if (mode === "fire") {
-      var kinds = ["slope", "intercept", "equation"];
-      for (i = 0; i < 8; i++) {
-        var ln = SQQuestions.genLine(lv);
-        var kind = kinds[i % 3];
-        if (kind === "slope") {
-          var mc = SQQuestions.mc2slopes(ln);
-          qs.push({ type: "mc", title: "What is the slope of this line?", eq: SQQuestions.equationText(ln), options: mc.options, correct: mc.correct });
-        } else if (kind === "intercept") {
-          var mi = SQQuestions.mc2intercept(ln);
-          qs.push({ type: "mc", title: "What is the y-intercept of this line?", eq: SQQuestions.equationText(ln), options: mi.options, correct: mi.correct });
-        } else {
-          var b = Math.floor(Math.random() * 7) - 3;
-          var m = (Math.floor(Math.random() * 5) - 2) || 1;
-          var targetLn = { mNum: m, mDen: 1, b: b };
-          var tEq = SQQuestions.equationText(targetLn);
-          var opts = [tEq];
-          var dummies = [
-            { mNum: m, mDen: 1, b: b + 2 },
-            { mNum: -m, mDen: 1, b: b },
-            { mNum: m, mDen: 2, b: b }
-          ];
-          dummies.forEach(function (d) {
-            var txt = SQQuestions.equationText(d);
-            if (txt !== tEq && opts.indexOf(txt) < 0) opts.push(txt);
-          });
-          var guard = 1;
-          while (opts.length < 4) {
-            var t2 = SQQuestions.equationText({ mNum: guard, mDen: 1, b: -guard });
-            if (t2 !== tEq && opts.indexOf(t2) < 0) opts.push(t2);
-            guard++;
-          }
-          // shuffle
-          opts = opts.map(function (v) { return { v: v, r: Math.random() }; }).sort(function (a, b2) { return a.r - b2.r; }).map(function (o) { return o.v; });
-          qs.push({ type: "mc", title: "Which equation matches this description?", eq: "slope " + SQQuestions.slopeText(targetLn) + ", y-int " + SQQuestions.interceptText(targetLn), options: opts, correct: tEq });
-        }
-      }
-    } else if (mode === "system") {
-      var kinds = ["sysgraph", "sysfind", "syspoint"];
-      for (i = 0; i < 6; i++) {
-        var sys = SQQuestions.genSystem(lv);
-        var kind = kinds[i % 3];
-        if (kind === "sysgraph") {
-          qs.push({ type: "sysgraph", lineA: sys.a, lineB: sys.b, x0: sys.x0, y0: sys.y0 });
-        } else if (kind === "sysfind") {
-          var fo = SQQuestions.sysFindOptions(sys);
-          qs.push({ type: "sysfind", title: "Where do lines A & B cross?", lineA: sys.a, lineB: sys.b, x0: sys.x0, y0: sys.y0, options: fo.options, correct: fo.correct });
-        } else {
-          var po = SQQuestions.sysPointOptions(sys);
-          qs.push({ type: "syspoint", title: "Which point is the solution to this system?", lineA: sys.a, lineB: sys.b, x0: sys.x0, y0: sys.y0, options: po.options, correct: po.correct });
-        }
-      }
-    } else if (mode === "boss") {
-      var pool2 = ["graph", "code", "system", "fire"];
-      for (i = 0; i < 5; i++) {
-        var k = pool2[i % pool2.length];
-        var sub = buildQuestions(k);
-        qs.push(sub[0]);
-      }
+      return { type: "draw", line: genUniqueLine(lv) };
     }
-    return qs;
+    if (mode === "code") {
+      return { type: "decode", line: genUniqueLine(lv) };
+    }
+    if (mode === "fire") {
+      var kinds = ["slope", "intercept", "equation"];
+      var kind = kinds[i % 3];
+      if (kind === "slope") {
+        var ln = genUniqueLine(lv);
+        var mc = SQQuestions.mc2slopes(ln);
+        return { type: "mc", title: "What is the slope of this line?", eq: SQQuestions.equationText(ln), options: mc.options, correct: mc.correct };
+      }
+      if (kind === "intercept") {
+        var ln2 = genUniqueLine(lv);
+        var mi = SQQuestions.mc2intercept(ln2);
+        return { type: "mc", title: "What is the y-intercept of this line?", eq: SQQuestions.equationText(ln2), options: mi.options, correct: mi.correct };
+      }
+      // "Which equation matches this description?" — pick a target line, then
+      // build slope/intercept dummies. Regenerate on a duplicate target.
+      var targetLn, tries = 0;
+      do {
+        var b = Math.floor(Math.random() * 7) - 3;
+        var m = (Math.floor(Math.random() * 5) - 2) || 1;
+        targetLn = { mNum: m, mDen: 1, b: b };
+        tries++;
+      } while (S.used[lineKey(targetLn)] && tries < 30);
+      S.used[lineKey(targetLn)] = true;
+      var tEq = SQQuestions.equationText(targetLn);
+      var opts = [tEq];
+      var dummies = [
+        { mNum: targetLn.mNum, mDen: 1, b: targetLn.b + 2 },
+        { mNum: -targetLn.mNum, mDen: 1, b: targetLn.b },
+        { mNum: targetLn.mNum, mDen: 2, b: targetLn.b }
+      ];
+      dummies.forEach(function (d) {
+        var txt = SQQuestions.equationText(d);
+        if (txt !== tEq && opts.indexOf(txt) < 0) opts.push(txt);
+      });
+      var guard = 1;
+      while (opts.length < 4) {
+        var t2 = SQQuestions.equationText({ mNum: guard, mDen: 1, b: -guard });
+        if (t2 !== tEq && opts.indexOf(t2) < 0) opts.push(t2);
+        guard++;
+      }
+      // shuffle
+      opts = opts.map(function (v) { return { v: v, r: Math.random() }; }).sort(function (a, b2) { return a.r - b2.r; }).map(function (o) { return o.v; });
+      return { type: "mc", title: "Which equation matches this description?", eq: "slope " + SQQuestions.slopeText(targetLn) + ", y-int " + SQQuestions.interceptText(targetLn), options: opts, correct: tEq };
+    }
+    if (mode === "system") {
+      var kindsS = ["sysgraph", "sysfind", "syspoint"];
+      var kindS = kindsS[i % 3];
+      var sys = genUniqueSystem(lv);
+      if (kindS === "sysgraph") {
+        return { type: "sysgraph", lineA: sys.a, lineB: sys.b, x0: sys.x0, y0: sys.y0 };
+      }
+      if (kindS === "sysfind") {
+        var fo = SQQuestions.sysFindOptions(sys);
+        return { type: "sysfind", title: "Where do lines A & B cross?", lineA: sys.a, lineB: sys.b, x0: sys.x0, y0: sys.y0, options: fo.options, correct: fo.correct };
+      }
+      var po = SQQuestions.sysPointOptions(sys);
+      return { type: "syspoint", title: "Which point is the solution to this system?", lineA: sys.a, lineB: sys.b, x0: sys.x0, y0: sys.y0, options: po.options, correct: po.correct };
+    }
+    // boss: cycle through every sub-mode, one question each
+    var pool2 = ["graph", "code", "system", "fire"];
+    return makeQuestion(pool2[i % pool2.length], 0, lv);
   }
 
   // ---------- round / play ----------
   function startRound(mode) {
     SQGame.stopTimer();
-    var qs = buildQuestions(mode);
     S = {
-      mode: mode, qs: qs, idx: 0, correct: 0,
+      mode: mode, qs: [], idx: 0, correct: 0,
+      total: ROUND_COUNTS[mode] || 5,
+      base: SQGame.getLevel().level,
+      momentum: 0,
+      used: {},
       xp0: SQGame.getState().xp,
       newBadges: [], tierUnlocked: [],
       history: []
@@ -251,12 +282,16 @@
     var timerEl = el("span", "play-timer", secs ? "\u23F1 " + secs : "");
     timerEl.id = "play-timer";
     top.appendChild(timerEl);
+    var tierEl = el("span", "tier-chip", "\u26A1 Tier " + effLevel());
+    tierEl.id = "tier-chip";
+    tierEl.title = "Difficulty tier — answers correctly to climb, wrong answers step it down";
+    top.appendChild(tierEl);
     s.appendChild(top);
 
     var stage = el("div", "q-stage");
     s.appendChild(stage);
 
-    fill.style.width = Math.round((S.idx / S.qs.length) * 100) + "%";
+    fill.style.width = Math.round((S.idx / S.total) * 100) + "%";
     renderQuestion(stage);
   }
 
@@ -409,7 +444,7 @@
 
   function renderQuestion(stage) {
     stage.innerHTML = "";
-    var q = S.qs[S.idx];
+    var q = S.qs[S.idx] || (S.qs[S.idx] = makeQuestion(S.mode, S.idx, effLevel()));
     S.qStart = Date.now();
 
     var prompt = el("div", "question-prompt");
@@ -680,6 +715,15 @@
     var prevLevel = SQGame.getLevel().level;
     SQGame.recordAnswer(correct, ms);
     SQGame.updateHUD();
+    // adaptive tier: correct answers climb one step, wrong answers decay one step
+    var prevTier = effLevel();
+    S.momentum += correct ? 1 : -1;
+    var newTier = effLevel();
+    var tierEl = document.getElementById("tier-chip");
+    if (tierEl) tierEl.textContent = "\u26A1 Tier " + newTier;
+    if (newTier !== prevTier) {
+      toast(correct ? "\u26A1 Difficulty up \u2014 Tier " + newTier : "\u2B07\uFE0F Difficulty down \u2014 Tier " + newTier, correct);
+    }
     var newBadges = SQGame.checkBadges();
     newBadges.forEach(function (id) {
       var meta = BADGE_META[id] || ["\u{1F3C5}", id];
@@ -761,7 +805,7 @@
   function showResults() {
     SQGame.stopTimer();
     var st = SQGame.getState();
-    var total = S.qs.length;
+    var total = S.total;
     var xpGain = st.xp - S.xp0;
     var acc = Math.round((S.correct / total) * 100);
     var emoji = acc === 100 ? "\u{1F3C6}" : acc >= 80 ? "\u{1F389}" : acc >= 60 ? "\u2B50" : "\u{1F4AA}";
